@@ -454,4 +454,38 @@ function addListing(){
     price: Number(price),
     place: place,
     desc: desc,
-    phon
+        phone: phone,
+    img: imgData,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  })
+  .then(function(){
+    alert('आपका विज्ञापन सफलतापूर्वक ऑनलाइन सेव हो गया है!');
+    document.getElementById('breed').value='';
+    document.getElementById('milk').value='';
+    document.getElementById('price').value='';
+    document.getElementById('place').value='';
+    document.getElementById('desc').value='';
+    document.getElementById('photo').value='';
+    document.getElementById('phone').value='';
+    toggleForm(false);
+  })
+  .catch(function(err){
+    alert('सेव करने में समस्या आई: ' + (err.message || err.code));
+  })
+  .finally(function(){
+    btn.disabled = false;
+    btn.textContent = 'विज्ञापन सेव करें';
+  });
+ };
+
+ if(file){
+  compressImage(file, finalize);
+ } else {
+  finalize('');
+ }
+}
+
+listenToListings();
+</script>
+</body>
+</html>
