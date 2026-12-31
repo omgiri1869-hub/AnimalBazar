@@ -50,6 +50,10 @@ nav button{background:transparent;color:#52645a;font-size:12px;padding:8px}
 .auth-hidden{display:none!important}
 @media(min-width:600px){.categories{grid-template-columns:repeat(5,1fr)}}
 </style>
+
+<!-- Firebase App & Auth (Compat SDK) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 </head>
 <body>
 
@@ -58,13 +62,15 @@ nav button{background:transparent;color:#52645a;font-size:12px;padding:8px}
   <div class="auth-logo">🐄</div><h2>Animal बाजार</h2>
   <p class="auth-sub">पशु खरीदने और बेचने के लिए मोबाइल नंबर से लॉगिन करें</p>
   <div id="phoneStep">
-   <div class="field"><label>मोबाइल नंबर</label><input id="loginPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर"></div>
-   <button class="submit" onclick="sendDemoOtp()">OTP भेजें</button>
+   <div class="field"><label>मोबाइल नंबर (+91)</label><input id="loginPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर"></div>
+   <div id="recaptcha-container"></div>
+   <button class="submit" id="sendOtpBtn" onclick="sendRealOtp()">OTP भेजें</button>
   </div>
   <div id="otpStep" class="auth-hidden">
-   <div class="field"><label>OTP डालें</label><input id="loginOtp" type="tel" inputmode="numeric" maxlength="6" placeholder="6 अंकों का OTP"></div>
-   <p class="note">डेमो में कोई भी 6 अंक डालें। असली SMS OTP ऐप में Firebase Phone Auth से चलेगा।</p>
-   <button class="submit" onclick="verifyDemoOtp()">लॉगिन करें</button>
+   <div class="field"><label>OTP डालें</label><input id="loginOtp" type="tel" inputmode="numeric" maxlength="6" placeholder="6 अंकों का SMS OTP"></div>
+   <p class="note">आपके मोबाइल नंबर पर SMS से आया हुआ 6 अंकों का असली OTP डालें।</p>
+   <button class="submit" id="verifyOtpBtn" onclick="verifyRealOtp()">लॉगिन करें</button>
+   <button class="submit" style="background:#eaf6ee;color:#167a45" onclick="backToPhone()">नंबर बदलें</button>
   </div>
   <div id="trialStep" class="auth-hidden">
    <h2>अपना प्लान चुनें</h2>
@@ -146,6 +152,30 @@ nav button{background:transparent;color:#52645a;font-size:12px;padding:8px}
 <footer>Animal बाजार · Android संस्करण</footer>
 
 <script>
+// Firebase Configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyCTBncHtRj9sHx3ossgLZSi4ZhSgCYlLMw",
+  authDomain: "animal-bazar-d3fbe.firebaseapp.com",
+  projectId: "animal-bazar-d3fbe",
+  storageBucket: "animal-bazar-d3fbe.firebasestorage.app",
+  messagingSenderId: "274033437348",
+  appId: "1:274033437348:web:a743fd18d91a6a8a9d9431",
+  measurementId: "G-L5PB916X9T"
+};
+
+let auth = null;
+let confirmationResult = null;
+let recaptchaVerifier = null;
+
+try {
+  if (!firebase.apps.length) {
+    firebase.initializeApp(firebaseConfig);
+  }
+  auth = firebase.auth();
+} catch (e) {
+  console.error("Firebase init error:", e);
+}
+
 const emojis={'गाय':'🐄','भैंस':'🐃','बकरी':'🐐','भेड़':'🐑','ऊँट':'🐪','घोड़ा':'🐎','गधा':'🫏','सूअर':'🐖','मुर्गी / बतख':'🐓','अन्य पशु':'🐾'};
 const cats=Object.entries(emojis);
 let selectedFilter='सभी';
@@ -163,23 +193,90 @@ function saveListings(list){
  try{localStorage.setItem('ab_listings',JSON.stringify(list))}catch(e){}
 }
 
-function sendDemoOtp(){
- const n=document.getElementById('loginPhone').value.trim();
- if(!/^\d{10}$/.test(n)){alert('कृपया सही 10 अंकों का मोबाइल नंबर डालें।');return}
- document.getElementById('phoneStep').classList.add('auth-hidden');
- document.getElementById('otpStep').classList.remove('auth-hidden');
+function setupRecaptcha(){
+ if(!auth) return;
+ if(!recaptchaVerifier){
+  recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+   size: 'invisible',
+   callback: function() {}
+  });
+ }
 }
-function verifyDemoOtp(){
- const otp=document.getElementById('loginOtp').value.trim();
- if(!/^\d{6}$/.test(otp)){alert('कृपया 6 अंकों का OTP डालें।');return}
+
+function sendRealOtp(){
+ const n = document.getElementById('loginPhone').value.trim();
+ if(!/^\d{10}$/.test(n)){
+  alert('कृपया सही 10 अंकों का मोबाइल नंबर डालें।');
+  return;
+ }
+ if(!auth){
+  alert('इंटरनेट या Firebase कनेक्शन उपलब्ध नहीं है। कृपया इंटरनेट चालू करें और दोबारा कोशिश करें।');
+  return;
+ }
+ const btn = document.getElementById('sendOtpBtn');
+ btn.disabled = true;
+ btn.textContent = 'OTP भेजा जा रहा है…';
+ try {
+  setupRecaptcha();
+  auth.signInWithPhoneNumber('+91' + n, recaptchaVerifier)
+   .then(function(result){
+    confirmationResult = result;
+    document.getElementById('phoneStep').classList.add('auth-hidden');
+    document.getElementById('otpStep').classList.remove('auth-hidden');
+    alert('आपके नंबर +91' + n + ' पर OTP भेज दिया गया है।');
+   })
+   .catch(function(err){
+    alert('OTP भेजने में समस्या आई: ' + (err.message || err.code));
+   })
+   .finally(function(){
+    btn.disabled = false;
+    btn.textContent = 'OTP भेजें';
+   });
+ } catch (e) {
+  alert('OTP शुरू करने में त्रुटि: ' + e.message);
+  btn.disabled = false;
+  btn.textContent = 'OTP भेजें';
+ }
+}
+
+function verifyRealOtp(){
+ const otp = document.getElementById('loginOtp').value.trim();
+ if(!/^\d{6}$/.test(otp)){
+  alert('कृपया 6 अंकों का OTP डालें।');
+  return;
+ }
+ if(!confirmationResult){
+  alert('कृपया पहले OTP भेजें।');
+  return;
+ }
+ const btn = document.getElementById('verifyOtpBtn');
+ btn.disabled = true;
+ btn.textContent = 'चेक किया जा रहा है…';
+ confirmationResult.confirm(otp)
+  .then(function(){
+   document.getElementById('otpStep').classList.add('auth-hidden');
+   document.getElementById('trialStep').classList.remove('auth-hidden');
+  })
+  .catch(function(){
+   alert('गलत OTP! कृपया सही 6 अंकों का OTP डालें।');
+  })
+  .finally(function(){
+   btn.disabled = false;
+   btn.textContent = 'लॉगिन करें';
+  });
+}
+
+function backToPhone(){
  document.getElementById('otpStep').classList.add('auth-hidden');
- document.getElementById('trialStep').classList.remove('auth-hidden');
+ document.getElementById('phoneStep').classList.remove('auth-hidden');
 }
+
 function enterApp(plan){
  currentPlan=plan;
  localStorage.setItem('ab_user_phone',document.getElementById('loginPhone').value.trim());
  document.getElementById('authScreen').classList.add('auth-hidden');
 }
+
 function showProfile(){
  const ph=localStorage.getItem('ab_user_phone')||'लॉगिन नहीं';
  alert('मोबाइल: '+ph+'\nचुना हुआ प्लान: '+currentPlan);
