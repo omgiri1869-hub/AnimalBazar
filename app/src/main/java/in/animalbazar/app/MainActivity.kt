@@ -68,7 +68,7 @@ class MainActivity : Activity() {
         }
 
         setContentView(webView)
-        webView.loadUrl("file:///android_asset/index.html")
+        webView.loadUrl("https://omgiri1869-hub.github.io/AnimalBazar/app/src/main/assets/index.html")
     }
 
     @Deprecated("Deprecated in Java")
