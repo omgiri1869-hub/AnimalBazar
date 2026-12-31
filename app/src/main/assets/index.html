@@ -37,6 +37,7 @@ h2{font-size:18px;margin:18px 0 11px}
 .panel.show{display:block}.field{margin:10px 0}.field label{display:block;font-size:13px;font-weight:650;margin-bottom:5px}
 input,select,textarea{width:100%;padding:11px;border:1px solid #d8e2da;border-radius:10px;font:inherit;background:#fff}
 textarea{min-height:70px}.submit{background:var(--g);color:#fff;width:100%;margin-top:8px}
+.submit:disabled{opacity:.6;cursor:not-allowed}
 .note{font-size:12px;color:#64756a;line-height:1.5}
 footer{text-align:center;color:#718078;font-size:11px;padding:22px}
 nav{position:sticky;bottom:0;background:#fff;border-top:1px solid #e4eae5;display:flex;justify-content:space-around;padding:9px 4px;max-width:760px;margin:auto}
@@ -51,9 +52,10 @@ nav button{background:transparent;color:#52645a;font-size:12px;padding:8px}
 @media(min-width:600px){.categories{grid-template-columns:repeat(5,1fr)}}
 </style>
 
-<!-- Firebase App & Auth (Compat SDK) -->
+<!-- Firebase App, Auth & Firestore (Compat SDK) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 
@@ -122,7 +124,7 @@ nav button{background:transparent;color:#52645a;font-size:12px;padding:8px}
   <div class="field"><label>विवरण</label><textarea id="desc" placeholder="उम्र, ब्यांत और अन्य जानकारी"></textarea></div>
   <div class="field"><label>पशु की फोटो</label><input id="photo" type="file" accept="image/*"></div>
   <div class="field"><label>विक्रेता का मोबाइल नंबर</label><input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर"></div>
-  <button class="submit" onclick="addListing()">विज्ञापन सेव करें</button>
+  <button class="submit" id="saveListingBtn" onclick="addListing()">विज्ञापन सेव करें</button>
  </section>
 
  <h2>पशुओं की कैटेगरी</h2>
@@ -135,7 +137,7 @@ nav button{background:transparent;color:#52645a;font-size:12px;padding:8px}
   <span class="chip" onclick="filterByCategory('भैंस', this)">भैंस</span>
   <span class="chip" onclick="filterByCategory('बकरी', this)">बकरी</span>
  </div>
- <div id="items"></div>
+ <div id="items"><p class="note" style="text-align:center;padding:20px">विज्ञापन लोड हो रहे हैं…</p></div>
 
  <section class="panel show">
   <h2>Animal बाजार पर विज्ञापन</h2>
@@ -164,242 +166,10 @@ const firebaseConfig = {
 };
 
 let auth = null;
+let db = null;
 let confirmationResult = null;
 let recaptchaVerifier = null;
 
 try {
-  if (!firebase.apps.length) {
-    firebase.initializeApp(firebaseConfig);
-  }
-  auth = firebase.auth();
-} catch (e) {
-  console.error("Firebase init error:", e);
-}
-
-const emojis={'गाय':'🐄','भैंस':'🐃','बकरी':'🐐','भेड़':'🐑','ऊँट':'🐪','घोड़ा':'🐎','गधा':'🫏','सूअर':'🐖','मुर्गी / बतख':'🐓','अन्य पशु':'🐾'};
-const cats=Object.entries(emojis);
-let selectedFilter='सभी';
-let currentPlan=localStorage.getItem('ab_user_plan')||'₹50 / 90 दिन';
-
-const defaultListings=[
- {id:1,animal:'गाय',breed:'साहीवाल गाय',milk:'14',price:'48000',place:'राजस्थान, चूरू',desc:'दूसरा ब्यांत, स्वस्थ पशु (डेमो)',phone:'9999999999',img:''},
- {id:2,animal:'भैंस',breed:'मुर्रा भैंस',milk:'16',price:'75000',place:'हरियाणा, हिसार',desc:'ताज़ा ब्याई हुई भैंस (डेमो)',phone:'9999999999',img:''}
-];
-
-function getSavedListings(){
- try{const s=localStorage.getItem('ab_listings');return s?JSON.parse(s):defaultListings}catch(e){return defaultListings}
-}
-function saveListings(list){
- try{localStorage.setItem('ab_listings',JSON.stringify(list))}catch(e){}
-}
-
-function setupRecaptcha(){
- if(!auth) return;
- if(!recaptchaVerifier){
-  recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
-   size: 'invisible',
-   callback: function() {}
-  });
- }
-}
-
-function sendRealOtp(){
- const n = document.getElementById('loginPhone').value.trim();
- if(!/^\d{10}$/.test(n)){
-  alert('कृपया सही 10 अंकों का मोबाइल नंबर डालें।');
-  return;
- }
- if(!auth){
-  alert('इंटरनेट या Firebase कनेक्शन उपलब्ध नहीं है। कृपया इंटरनेट चालू करें और दोबारा कोशिश करें।');
-  return;
- }
- const btn = document.getElementById('sendOtpBtn');
- btn.disabled = true;
- btn.textContent = 'OTP भेजा जा रहा है…';
- try {
-  setupRecaptcha();
-  auth.signInWithPhoneNumber('+91' + n, recaptchaVerifier)
-   .then(function(result){
-    confirmationResult = result;
-    document.getElementById('phoneStep').classList.add('auth-hidden');
-    document.getElementById('otpStep').classList.remove('auth-hidden');
-    alert('आपके नंबर +91' + n + ' पर OTP भेज दिया गया है।');
-   })
-   .catch(function(err){
-    alert('OTP भेजने में समस्या आई: ' + (err.message || err.code));
-   })
-   .finally(function(){
-    btn.disabled = false;
-    btn.textContent = 'OTP भेजें';
-   });
- } catch (e) {
-  alert('OTP शुरू करने में त्रुटि: ' + e.message);
-  btn.disabled = false;
-  btn.textContent = 'OTP भेजें';
- }
-}
-
-function verifyRealOtp(){
- const otp = document.getElementById('loginOtp').value.trim();
- if(!/^\d{6}$/.test(otp)){
-  alert('कृपया 6 अंकों का OTP डालें।');
-  return;
- }
- if(!confirmationResult){
-  alert('कृपया पहले OTP भेजें।');
-  return;
- }
- const btn = document.getElementById('verifyOtpBtn');
- btn.disabled = true;
- btn.textContent = 'चेक किया जा रहा है…';
- confirmationResult.confirm(otp)
-  .then(function(){
-   document.getElementById('otpStep').classList.add('auth-hidden');
-   document.getElementById('trialStep').classList.remove('auth-hidden');
-  })
-  .catch(function(){
-   alert('गलत OTP! कृपया सही 6 अंकों का OTP डालें।');
-  })
-  .finally(function(){
-   btn.disabled = false;
-   btn.textContent = 'लॉगिन करें';
-  });
-}
-
-function backToPhone(){
- document.getElementById('otpStep').classList.add('auth-hidden');
- document.getElementById('phoneStep').classList.remove('auth-hidden');
-}
-
-// Razorpay पेमेंट शुरू करने का फंक्शन
-function startPayment(amount, planName){
- const mobile = (document.getElementById('loginPhone').value || localStorage.getItem('ab_user_phone') || '').trim();
- if (window.AndroidRazorpay && typeof window.AndroidRazorpay.pay === 'function') {
-  window.AndroidRazorpay.pay(amount, planName, mobile);
- } else {
-  // अगर ब्राउज़र में बिना Android ऐप के खोला जाए
-  alert('पेमेंट केवल Animal बाजार Android ऐप के अंदर से शुरू होगा।');
- }
-}
-
-// MainActivity.kt से पेमेंट सफल होने पर यह फंक्शन अपने आप चलेगा
-function onRazorpaySuccess(paymentId, planName){
- currentPlan = planName;
- const mobile = document.getElementById('loginPhone').value.trim();
- if (mobile) {
-  localStorage.setItem('ab_user_phone', mobile);
- }
- localStorage.setItem('ab_user_plan', planName);
- localStorage.setItem('ab_payment_id', paymentId);
- document.getElementById('authScreen').classList.add('auth-hidden');
- alert('पेमेंट सफल रहा! आपका प्लान (' + planName + ') चालू हो गया है।');
-}
-
-// MainActivity.kt से पेमेंट फेल या कैंसल होने पर यह फंक्शन चलेगा
-function onRazorpayError(code){
- alert('पेमेंट पूरा नहीं हुआ। कृपया दोबारा कोशिश करें।');
-}
-
-function enterApp(plan){
- currentPlan=plan;
- localStorage.setItem('ab_user_phone',document.getElementById('loginPhone').value.trim());
- localStorage.setItem('ab_user_plan',plan);
- document.getElementById('authScreen').classList.add('auth-hidden');
-}
-
-function showProfile(){
- const ph=localStorage.getItem('ab_user_phone')||'लॉगिन नहीं';
- const pl=localStorage.getItem('ab_user_plan')||currentPlan;
- alert('मोबाइल: '+ph+'\nचुना हुआ प्लान: '+pl);
-}
-
-const catBox=document.getElementById('categories');
-cats.forEach(([n,e])=>{
- let d=document.createElement('div');
- d.className='cat';
- d.innerHTML=`<span class="emoji">${e}</span><b>${n}</b>`;
- d.onclick=()=>{document.getElementById('animal').value=n;toggleForm(true)};
- catBox.appendChild(d);
-});
-
-function toggleForm(force){
- let f=document.getElementById('form');
- f.classList.toggle('show',force===true?true:!f.classList.contains('show'));
- if(f.classList.contains('show'))f.scrollIntoView({behavior:'smooth',block:'start'});
-}
-
-function filterByCategory(cat,el){
- selectedFilter=cat;
- document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
- if(el)el.classList.add('active');
- renderListings();
-}
-
-function renderListings(){
- const q=(document.getElementById('searchInput').value||'').toLowerCase().trim();
- const box=document.getElementById('items');
- box.innerHTML='';
- const list=getSavedListings().filter(it=>{
-  const matchCat=selectedFilter==='सभी'||it.animal===selectedFilter;
-  const text=(it.animal+' '+it.breed+' '+it.place+' '+it.desc).toLowerCase();
-  return matchCat && (!q || text.includes(q));
- });
- if(!list.length){box.innerHTML='<p class="note" style="text-align:center;padding:20px">कोई विज्ञापन नहीं मिला।</p>';return}
- list.forEach(it=>{
-  const card=document.createElement('div');card.className='listing';
-  const ph=document.createElement('div');ph.className='photo';
-  if(it.img){const im=document.createElement('img');im.src=it.img;ph.appendChild(im)}
-  else{ph.textContent=emojis[it.animal]||'🐾'}
-  const body=document.createElement('div');body.className='listing-body';
-  const milkTxt=it.milk?` · दूध: ${it.milk}L/दिन`:'';
-  body.innerHTML=`<h3>${it.breed||it.animal}</h3>
-   <div class="muted">${it.place}${milkTxt}</div>
-   <div class="muted">${it.desc||''}</div>
-   <div class="price">₹${Number(it.price).toLocaleString('en-IN')}</div>
-   <div class="contact-btns">
-    <a class="c-btn call" href="tel:${it.phone}">📞 कॉल करें</a>
-    <a class="c-btn wa" href="https://wa.me/91${it.phone}?text=नमस्ते, मुझे आपके ${encodeURIComponent(it.breed||it.animal)} विज्ञापन में रुचि है।">💬 व्हाट्सऐप</a>
-   </div>`;
-  card.append(ph,body);box.appendChild(card);
- });
-}
-
-function addListing(){
- const animal=document.getElementById('animal').value;
- const breed=document.getElementById('breed').value.trim();
- const milk=document.getElementById('milk').value.trim();
- const price=document.getElementById('price').value.trim();
- const place=document.getElementById('place').value.trim();
- const desc=document.getElementById('desc').value.trim();
- const phone=document.getElementById('phone').value.trim();
- const file=document.getElementById('photo').files[0];
-
- if(!price||!place||!/^\d{10}$/.test(phone)){
-  alert('कृपया कीमत, राज्य/शहर और सही 10 अंकों का मोबाइल नंबर भरें।');return;
- }
-
- const finalize=(imgData)=>{
-  const list=getSavedListings();
-  list.unshift({id:Date.now(),animal,breed,milk,price,place,desc,phone,img:imgData||''});
-  saveListings(list);
-  renderListings();
-  alert('आपका विज्ञापन सफलतापूर्वक जोड़ दिया गया!');
-  document.getElementById('form').classList.remove('show');
-  document.getElementById('listings').scrollIntoView({behavior:'smooth'});
- };
-
- if(file){
-  const reader=new FileReader();
-  reader.onload=e=>finalize(e.target.result);
-  reader.readAsDataURL(file);
- }else{
-  finalize('');
- }
-}
-
-if(localStorage.getItem('ab_user_phone')){
- document.getElementById('authScreen').classList.add('auth-hidden');
-}
-renderListings();
-</script>
-</body></html>
+  if (!firebase
+  
