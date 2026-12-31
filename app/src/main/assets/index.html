@@ -82,8 +82,8 @@ nav button{background:transparent;color:#52645a;font-size:12px;padding:8px}
     <div class="trial-price">₹50 <span style="font-size:13px;font-weight:600">/ 90 दिन</span></div>
     <b>नियमित विज्ञापन</b><p>एक विज्ञापन 90 दिनों तक प्रकाशित करने का विकल्प।</p>
    </div>
-   <button class="submit" onclick="enterApp('₹1 / 1 दिन')">₹1 वाला 1 दिन का विकल्प चुनें</button>
-   <button class="submit" style="background:#eaf6ee;color:#167a45" onclick="enterApp('₹50 / 90 दिन')">₹50 वाला 90 दिन का विकल्प चुनें</button>
+   <button class="submit" onclick="startPayment(1, '₹1 / 1 दिन')">₹1 वाला 1 दिन का विकल्प चुनें</button>
+   <button class="submit" style="background:#eaf6ee;color:#167a45" onclick="startPayment(50, '₹50 / 90 दिन')">₹50 वाला 90 दिन का विकल्प चुनें</button>
   </div>
  </div>
 </div>
@@ -179,7 +179,7 @@ try {
 const emojis={'गाय':'🐄','भैंस':'🐃','बकरी':'🐐','भेड़':'🐑','ऊँट':'🐪','घोड़ा':'🐎','गधा':'🫏','सूअर':'🐖','मुर्गी / बतख':'🐓','अन्य पशु':'🐾'};
 const cats=Object.entries(emojis);
 let selectedFilter='सभी';
-let currentPlan='₹50 / 90 दिन';
+let currentPlan=localStorage.getItem('ab_user_plan')||'₹50 / 90 दिन';
 
 const defaultListings=[
  {id:1,animal:'गाय',breed:'साहीवाल गाय',milk:'14',price:'48000',place:'राजस्थान, चूरू',desc:'दूसरा ब्यांत, स्वस्थ पशु (डेमो)',phone:'9999999999',img:''},
@@ -271,15 +271,46 @@ function backToPhone(){
  document.getElementById('phoneStep').classList.remove('auth-hidden');
 }
 
+// Razorpay पेमेंट शुरू करने का फंक्शन
+function startPayment(amount, planName){
+ const mobile = (document.getElementById('loginPhone').value || localStorage.getItem('ab_user_phone') || '').trim();
+ if (window.AndroidRazorpay && typeof window.AndroidRazorpay.pay === 'function') {
+  window.AndroidRazorpay.pay(amount, planName, mobile);
+ } else {
+  // अगर ब्राउज़र में बिना Android ऐप के खोला जाए
+  alert('पेमेंट केवल Animal बाजार Android ऐप के अंदर से शुरू होगा।');
+ }
+}
+
+// MainActivity.kt से पेमेंट सफल होने पर यह फंक्शन अपने आप चलेगा
+function onRazorpaySuccess(paymentId, planName){
+ currentPlan = planName;
+ const mobile = document.getElementById('loginPhone').value.trim();
+ if (mobile) {
+  localStorage.setItem('ab_user_phone', mobile);
+ }
+ localStorage.setItem('ab_user_plan', planName);
+ localStorage.setItem('ab_payment_id', paymentId);
+ document.getElementById('authScreen').classList.add('auth-hidden');
+ alert('पेमेंट सफल रहा! आपका प्लान (' + planName + ') चालू हो गया है।');
+}
+
+// MainActivity.kt से पेमेंट फेल या कैंसल होने पर यह फंक्शन चलेगा
+function onRazorpayError(code){
+ alert('पेमेंट पूरा नहीं हुआ। कृपया दोबारा कोशिश करें।');
+}
+
 function enterApp(plan){
  currentPlan=plan;
  localStorage.setItem('ab_user_phone',document.getElementById('loginPhone').value.trim());
+ localStorage.setItem('ab_user_plan',plan);
  document.getElementById('authScreen').classList.add('auth-hidden');
 }
 
 function showProfile(){
  const ph=localStorage.getItem('ab_user_phone')||'लॉगिन नहीं';
- alert('मोबाइल: '+ph+'\nचुना हुआ प्लान: '+currentPlan);
+ const pl=localStorage.getItem('ab_user_plan')||currentPlan;
+ alert('मोबाइल: '+ph+'\nचुना हुआ प्लान: '+pl);
 }
 
 const catBox=document.getElementById('categories');
