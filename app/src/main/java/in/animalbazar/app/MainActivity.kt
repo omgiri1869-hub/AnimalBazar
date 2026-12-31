@@ -5,26 +5,37 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import com.razorpay.Checkout
+import com.razorpay.PaymentResultListener
+import org.json.JSONObject
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), PaymentResultListener {
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private val FILE_CHOOSER_REQUEST_CODE = 1001
+    private var currentPlanName: String = ""
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Razorpay को प्री-लोड करें ताकि पेमेंट स्क्रीन तुरंत खुले
+        Checkout.preload(applicationContext)
+
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = true
+
+        // HTML (index.html) से Razorpay पेमेंट शुरू करने के लिए ब्रिज
+        webView.addJavascriptInterface(RazorpayBridge(), "AndroidRazorpay")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -69,6 +80,65 @@ class MainActivity : Activity() {
 
         setContentView(webView)
         webView.loadUrl("https://omgiri1869-hub.github.io/AnimalBazar/app/src/main/assets/index.html")
+    }
+
+    // JavaScript इंटरफ़ेस क्लास
+    inner class RazorpayBridge {
+        @JavascriptInterface
+        fun pay(amountInRupees: Int, planName: String, mobile: String) {
+            runOnUiThread {
+                startRazorpayPayment(amountInRupees, planName, mobile)
+            }
+        }
+    }
+
+    private fun startRazorpayPayment(amountInRupees: Int, planName: String, mobile: String) {
+        currentPlanName = planName
+        val checkout = Checkout()
+        checkout.setKeyID("rzp_test_UIgoztgQbpN3Vg")
+
+        try {
+            val options = JSONObject()
+            options.put("name", "Animal बाजार")
+            options.put("description", planName)
+            options.put("currency", "INR")
+            options.put("amount", amountInRupees * 100) // रुपये को पैसे में बदलें (₹1 = 100)
+            options.put("theme.color", "#1B6E3C")
+
+            val prefill = JSONObject()
+            if (mobile.isNotBlank()) {
+                prefill.put("contact", mobile)
+            }
+            prefill.put("email", "customer@animalbazar.in")
+            options.put("prefill", prefill)
+
+            checkout.open(this@MainActivity, options)
+        } catch (e: Exception) {
+            Toast.makeText(this, "पेमेंट शुरू करने में समस्या आई: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    // पेमेंट सफल होने पर
+    override fun onPaymentSuccess(razorpayPaymentID: String?) {
+        val safeId = razorpayPaymentID ?: ""
+        Toast.makeText(this, "पेमेंट सफल! ID: $safeId", Toast.LENGTH_LONG).show()
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (typeof onRazorpaySuccess === 'function') { onRazorpaySuccess('$safeId', '$currentPlanName'); }",
+                null
+            )
+        }
+    }
+
+    // पेमेंट फेल या कैंसल होने पर
+    override fun onPaymentError(code: Int, response: String?) {
+        Toast.makeText(this, "पेमेंट पूरा नहीं हुआ", Toast.LENGTH_SHORT).show()
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "if (typeof onRazorpayError === 'function') { onRazorpayError($code); }",
+                null
+            )
+        }
     }
 
     @Deprecated("Deprecated in Java")
