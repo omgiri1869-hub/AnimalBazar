@@ -146,7 +146,7 @@ nav button{background:transparent;color:#52645a;font-size:12px;padding:8px}
 </main>
 
 <nav>
- <button onclick="window.scrollTo({top:0,behavior:'smooth'})">🏠 होम</button>
+ <button onclick="goHome()">🏠 होम</button>
  <button onclick="document.getElementById('listings').scrollIntoView({behavior:'smooth'})">🔎 खरीदें</button>
  <button onclick="toggleForm()">＋ बेचें</button>
  <button onclick="showProfile()">👤 प्रोफाइल</button>
@@ -340,11 +340,55 @@ function onRazorpayError(code){
  alert('पेमेंट पूरा नहीं हुआ। कृपया दोबारा कोशिश करें।');
 }
 
-function showProfile(){
- const ph=localStorage.getItem('ab_user_phone')||'लॉगिन नहीं';
- const pl=localStorage.getItem('ab_user_plan')||currentPlan;
- alert('मोबाइल: '+ph+'\nचुना हुआ प्लान: '+pl);
+function goHome(){
+ toggleForm(false);
+ const firstChip = document.querySelector('.chip');
+ filterByCategory('सभी', firstChip);
+ document.getElementById('searchInput').value = '';
+ const pModal = document.getElementById('profileModal');
+ if (pModal) pModal.remove();
+ window.scrollTo({top: 0, behavior: 'smooth'});
 }
+
+function showProfile(){
+ const old = document.getElementById('profileModal');
+ if (old) old.remove();
+
+ const ph = localStorage.getItem('ab_user_phone') || 'लॉगिन नहीं';
+ const pl = localStorage.getItem('ab_user_plan') || currentPlan;
+ const pid = localStorage.getItem('ab_payment_id') || 'उपलब्ध नहीं';
+ const myAdsCount = allListings.filter(it => it.phone === ph).length;
+
+ const modal = document.createElement('div');
+ modal.id = 'profileModal';
+ modal.className = 'auth-wrap';
+ modal.innerHTML = `
+  <div class="auth-card">
+   <div class="auth-logo">👤</div>
+   <h2>मेरी प्रोफ़ाइल</h2>
+   <div class="trial-choice">
+    <p><b>📱 मोबाइल नंबर:</b> +91 ${ph}</p>
+    <p><b>⭐ वर्तमान प्लान:</b> ${pl}</p>
+    <p><b>🆔 पेमेंट ID:</b> ${pid}</p>
+    <p><b>📢 मेरे विज्ञापन:</b> ${myAdsCount}</p>
+   </div>
+   <button class="submit" onclick="document.getElementById('profileModal').remove(); document.getElementById('authScreen').classList.remove('auth-hidden'); document.getElementById('phoneStep').classList.add('auth-hidden'); document.getElementById('otpStep').classList.add('auth-hidden'); document.getElementById('trialStep').classList.remove('auth-hidden');">प्लान बदलें / अपग्रेड करें</button>
+   <button class="submit" style="background:#eaf6ee;color:#167a45" onclick="document.getElementById('profileModal').remove()">बंद करें</button>
+   <button class="submit" style="background:#feeceb;color:#c62828" onclick="logoutUser()">लॉगआउट करें</button>
+  </div>`;
+ document.body.appendChild(modal);
+}
+
+function logoutUser(){
+ if (confirm('क्या आप वाकई लॉगआउट करना चाहते हैं?')) {
+  localStorage.removeItem('ab_user_phone');
+  localStorage.removeItem('ab_user_plan');
+  localStorage.removeItem('ab_payment_id');
+  if (auth) auth.signOut();
+  location.reload();
+ }
+}
+ 
 
 const catBox=document.getElementById('categories');
 cats.forEach(([n,e])=>{
