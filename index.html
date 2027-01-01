@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Animal बाजार - ऑनलाइन पशु खरीद-बिक्री</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f4f7f5; color: #1f2937; line-height: 1.6; }
+    header { background: #167a45; color: #fff; padding: 24px 16px; text-align: center; }
+    header h1 { font-size: 28px; margin-bottom: 6px; }
+    header p { font-size: 15px; opacity: 0.95; }
+    .container { max-width: 800px; margin: 0 auto; padding: 20px 16px; }
+    .card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    h2 { color: #167a45; font-size: 20px; margin-bottom: 10px; border-bottom: 2px solid #eaf6ee; padding-bottom: 6px; }
+    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 12px; }
+    .plan-box { border: 2px solid #167a45; border-radius: 10px; padding: 16px; text-align: center; background: #f9fdfb; }
+    .price { font-size: 28px; font-weight: bold; color: #167a45; margin: 8px 0; }
+    .btn { display: inline-block; background: #167a45; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 8px; font-weight: bold; margin-top: 14px; }
+    ul { padding-left: 20px; margin-top: 8px; }
+    li { margin-bottom: 6px; }
+    footer { text-align: center; padding: 18px; font-size: 13px; color: #4b5563; background: #eaf6ee; margin-top: 20px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🐄 Animal बाजार</h1>
+    <p>किसानों और पशुपालकों के लिए सुरक्षित ऑनलाइन पशु खरीद-बिक्री (Classifieds) प्लेटफॉर्म</p>
+    <a class="btn" href="app/src/main/assets/index.html" style="background:#fff; color:#167a45;">वेब ऐप खोलें</a>
+  </header>
+
+  <div class="container">
+
+    <div class="card">
+      <h2>हमारे बारे में (About Us)</h2>
+      <p><b>Animal बाजार</b> एक डिजिटल क्लासिफाइड प्लेटफॉर्म है जहाँ पशुपालक और किसान अपनी गाय, भैंस, बकरी, भेड़, ऊँट, घोड़ा आदि के विज्ञापन आसानी से पोस्ट कर सकते हैं और खरीदार सीधे विक्रेता से संपर्क कर सकते हैं। हम किसी भी पशु के क्रय-विक्रय में मध्यस्थता नहीं करते; हम केवल ऑनलाइन विज्ञापन (Listing) की सेवा प्रदान करते हैं।</p>
+    </div>
+
+    <div class="card">
+      <h2>विज्ञापन प्लान (Pricing Plans)</h2>
+      <p>पशु बेचने का विज्ञापन प्रकाशित करने के लिए हमारे पारदर्शी शुल्क:</p>
+      <div class="plans">
+        <div class="plan-box">
+          <h3>ट्रायल प्लान</h3>
+          <div class="price">₹1</div>
+          <p>वैधता: 1 दिन</p>
+          <p>नए यूज़र्स के लिए विज्ञापन टेस्टिंग विकल्प</p>
+        </div>
+        <div class="plan-box">
+          <h3>रेगुलर प्लान</h3>
+          <div class="price">₹50</div>
+          <p>वैधता: 90 दिन (3 महीने)</p>
+          <p>फोटो और संपर्क विवरण के साथ लाइव विज्ञापन</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>नियम और शर्तें (Terms & Conditions)</h2>
+      <ul>
+        <li>विज्ञापन डालने वाला व्यक्ति अपने द्वारा दी गई पशु की जानकारी और मोबाइल नंबर की सत्यता के लिए स्वयं ज़िम्मेदार होगा।</li>
+        <li>किसी भी अवैध या प्रतिबंधित पशु के विज्ञापन की अनुमति नहीं है।</li>
+        <li>भुगतान केवल ऑनलाइन विज्ञापन लिस्टिंग सेवा के लिए लिया जाता है।</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>रिफंड और कैंसिलेशन नीति (Refund & Cancellation Policy)</h2>
+      <p>विज्ञापन प्लान (₹1 या ₹50) एक डिजिटल सेवा है जो भुगतान के तुरंत बाद सक्रिय हो जाती है। इसलिए सामान्यतः भुगतान के बाद रिफंड लागू नहीं होता। यदि किसी तकनीकी त्रुटि के कारण आपका भुगतान कट गया है लेकिन प्लान सक्रिय नहीं हुआ है, तो 48 घंटों के भीतर हमसे संपर्क करें—जाँच के बाद राशि 5–7 कार्यदिवसों में मूल भुगतान माध्यम में वापस कर दी जाएगी।</p>
+    </div>
+
+    <div class="card">
+      <h2>गोपनीयता नीति (Privacy Policy)</h2>
+      <p>हम केवल विज्ञापन और लॉगिन के लिए आपका मोबाइल नंबर व पशु विवरण सुरक्षित रूप से सहेजते हैं। आपका डेटा किसी तीसरे पक्ष को नहीं बेचा जाता। भुगतान सुरक्षित रूप से Razorpay पेमेंट गेटवे के माध्यम से प्रोसेस किया जाता है।</p>
+    </div>
+
+    <div class="card">
+      <h2>संपर्क करें (Contact Us)</h2>
+      <p><b>प्लेटफॉर्म नाम:</b> Animal बाजार (Omprakash Gir)</p>
+      <p><b>मोबाइल / सहायता:</b> +91 7665111869</p>
+      <p><b>स्थान:</b> राजस्थान, भारत</p>
+    </div>
+
+  </div>
+
+  <footer>
+    © 2027 Animal बाजार · सभी अधिकार सुरक्षित
+  </footer>
+
+</body>
+</html>
